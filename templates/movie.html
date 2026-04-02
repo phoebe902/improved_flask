@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Movie Manager</title>
+
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+        body {
+            background: #f4f6f9;
+        }
+
+        .card {
+            border-radius: 12px;
+        }
+
+        .table img {
+            width: 80px;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Navbar -->
+<div id="navbar-placeholder"></div>
+<!-- Message Modal -->
+<div class="modal fade" id="messageModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Message</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="messageModalBody">
+        <!-- Message will go here -->
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">OK</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="container py-4">
+
+    <h2 class="mb-4 text-center">🎬 Movie Manager</h2>
+
+    <!-- Add Movie Card -->
+    <div class="card shadow-sm mb-4 p-4">
+        <h5 class="mb-3">Add Movie</h5>
+
+        <form id="movieForm" class="row g-3" enctype="multipart/form-data">
+            <div class="col-md-4">
+                <input type="text" id="title" name="title" class="form-control" placeholder="Title" required>
+            </div>
+
+            <div class="col-md-4">
+                <input type="text" id="genre" name="genre" class="form-control" placeholder="Genre" required>
+            </div>
+
+            <div class="col-md-3">
+                <input type="file" id="image" name="image" class="form-control" accept="image/*" required>
+            </div>
+
+            <div class="col-md-1 d-grid">
+                <button class="btn btn-primary">Add</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Movies Table -->
+    <div class="card shadow-sm p-3">
+        <h5 class="mb-3">Movie List</h5>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle text-center">
+                <thead class="table-dark">
+                    <tr>
+                       
+                        <th>Title</th>
+                        <th>Genre</th>
+                        <th>Image</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="moviesTable"></tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- Update Modal -->
+<div class="modal fade" id="updateModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      
+      <div class="modal-header">
+        <h5 class="modal-title">Update Movie</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="modal-body">
+        <form id="updateForm" enctype="multipart/form-data">
+            <input type="hidden" id="updateId">
+
+            <div class="mb-3">
+                <label>Title</label>
+                <input type="text" id="updateTitle" class="form-control" required>
+            </div>
+
+            <div class="mb-3">
+                <label>Genre</label>
+                <input type="text" id="updateGenre" class="form-control" required>
+            </div>
+
+            <div class="mb-3">
+                <label>Image</label>
+                <input type="file" id="updateImage" class="form-control">
+            </div>
+
+            <button class="btn btn-success w-100">Update</button>
+        </form>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+    const tableBody = document.getElementById('moviesTable');
+    const form = document.getElementById('movieForm');
+
+    // Initialize modals
+    const updateModal = new bootstrap.Modal(document.getElementById('updateModal'));
+    const messageModal = new bootstrap.Modal(document.getElementById('messageModal'));
+
+    function showMessage(message) {
+        document.getElementById('messageModalBody').textContent = message;
+        messageModal.show();
+    }
+
+    async function loadMovies() {
+        tableBody.innerHTML = '';
+
+        try {
+            const res = await fetch('/api/movie/', {
+    credentials: 'include'
+});
+            if (!res.ok) throw new Error('Failed to fetch movies');
+            const movies = await res.json();
+
+            movies.forEach(movie => {
+                const row = document.createElement('tr');
+
+                // Escape quotes in title/genre to avoid breaking onclick
+                const titleEsc = movie[1].replace(/'/g, "\\'");
+                const genreEsc = movie[2].replace(/'/g, "\\'");
+
+                row.innerHTML = `
+                    
+                    <td>${movie[1]}</td>
+                    <td>${movie[2]}</td>
+                    <td><img src="/uploads/${movie[3]}"></td>
+                    <td>
+                        <button class="btn btn-sm btn-warning me-2"
+                            onclick="openUpdateModal(${movie[0]}, '${titleEsc}', '${genreEsc}')">
+                            Edit
+                        </button>
+                        <button class="btn btn-sm btn-danger"
+                            onclick="deleteMovie(${movie[0]})">
+                            Delete
+                        </button>
+                    </td>
+                `;
+
+                tableBody.appendChild(row);
+            });
+        } catch (err) {
+            showMessage(err.message);
+        }
+    }
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const formData = new FormData(form);
+
+        try {
+            const res = await fetch('/api/movie/', {
+                method: 'POST',
+                body: formData,
+                credentials: 'include'
+            });
+
+            const data = await res.json();
+            showMessage(data.message);
+
+            form.reset();
+            loadMovies();
+        } catch (err) {
+            showMessage('Failed to add movie');
+        }
+    });
+
+    window.openUpdateModal = (id, title, genre) => {
+        document.getElementById('updateId').value = id;
+        document.getElementById('updateTitle').value = title;
+        document.getElementById('updateGenre').value = genre;
+        document.getElementById('updateImage').value = '';
+
+        updateModal.show();
+    };
+
+    document.getElementById('updateForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const id = document.getElementById('updateId').value;
+        const formData = new FormData();
+        formData.append('title', document.getElementById('updateTitle').value);
+        formData.append('genre', document.getElementById('updateGenre').value);
+
+        const file = document.getElementById('updateImage').files[0];
+        if (file) formData.append('image', file);
+
+        try {
+            const res = await fetch(`/api/movie/${id}`, {
+                method: 'PUT',
+                body: formData,
+                credentials: 'include'
+            });
+
+            const data = await res.json();
+            showMessage(data.message);
+
+            updateModal.hide();
+            loadMovies();
+        } catch (err) {
+            showMessage('Failed to update movie');
+        }
+    });
+
+    let movieToDelete = null;
+
+// Called when user clicks Delete button
+window.deleteMovie = (id) => {
+    // Try parent modal first
+    if (window.parent && typeof window.parent.openDeleteModal === 'function') {
+        window.parent.openDeleteModal(id);
+    } else {
+        // Fallback: use local modal if parent not available
+        console.warn('Parent delete modal not available, using local modal');
+        window.movieToDelete = id;
+        const deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
+        deleteModal.show();
+    }
+};
+
+
+    loadMovies();
+});
+</script>
+
+</body>
+</html>

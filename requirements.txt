@@ -1,0 +1,6 @@
+flask
+flask-mysqldb
+flask-mail
+flask-cors
+itsdangerous
+werkzeug
