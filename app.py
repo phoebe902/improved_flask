@@ -38,7 +38,7 @@ def home():
         return redirect('/movie')
 
     # Otherwise show register page
-    return render_template('register.html')
+    return render_template('index.html')
 
 @app.route('/login')
 def login_page():
